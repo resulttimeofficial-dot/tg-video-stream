@@ -1,7 +1,15 @@
-import { TelegramClient } from "telegram";
-import { StringSession } from "telegram/sessions";
-import { Api } from "telegram/tl";
+import { TelegramClient } from "telegram/client/TelegramClient.js";
+import { StringSession } from "telegram/sessions/StringSession.js";
+import { Api } from "telegram/tl/index.js";
 import { Buffer } from "node:buffer";
+
+if (typeof globalThis.Buffer === "undefined") {
+  globalThis.Buffer = Buffer;
+}
+
+if (typeof globalThis.window === "undefined") {
+  globalThis.window = globalThis;
+}
 
 let client = null;
 
@@ -10,7 +18,7 @@ async function getTelegramClient(env) {
     const sessionStr = env.STRING_SESSION || "";
     const stringSession = new StringSession(sessionStr);
     client = new TelegramClient(stringSession, Number(env.API_ID), env.API_HASH, {
-      connectionRetries: 5,
+      connectionRetries: 3,
       useWSS: true,
     });
     await client.start({
@@ -33,6 +41,25 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
+    }
+
+    if (url.pathname === "/" || url.pathname === "") {
+      return new Response(
+        JSON.stringify({
+          status: "Online",
+          usage: "/video/<id>?chat=@channel&key=your_key",
+          envCheck: {
+            hasApiId: Boolean(env.API_ID),
+            hasApiHash: Boolean(env.API_HASH),
+            hasBotToken: Boolean(env.BOT_TOKEN),
+            hasSecretKey: Boolean(env.SECRET_KEY),
+          },
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
     }
 
     const match = url.pathname.match(/^\/video\/(\d+)$/);
@@ -87,19 +114,17 @@ export default {
 
       let start = 0;
       let end = fileSize - 1;
-
-      // Telegram MTProto download requires offset aligned to 4096 bytes (4KB)
       const ALIGN = 4096;
 
       if (rangeHeader) {
         const parts = rangeHeader.replace(/bytes=/, "").split("-");
         start = parseInt(parts[0], 10);
-        const maxChunk = 4 * 1024 * 1024; // 4MB chunk
+        const maxChunk = 3 * 1024 * 1024; // 3MB chunk to stay safely under Worker CPU limit
         end = parts[1]
           ? Math.min(parseInt(parts[1], 10), start + maxChunk - 1)
           : Math.min(start + maxChunk - 1, fileSize - 1);
       } else {
-        const maxInitialChunk = 2 * 1024 * 1024; // 2MB initial chunk
+        const maxInitialChunk = 1 * 1024 * 1024; // 1MB initial chunk
         end = Math.min(maxInitialChunk - 1, fileSize - 1);
       }
 
@@ -122,7 +147,7 @@ export default {
         file: fileLocation,
         offset: BigInt(alignedStart),
         limit: downloadLimit,
-        requestSize: 512 * 1024, // 512KB per MTProto request
+        requestSize: 512 * 1024,
         dcId: doc.dcId,
       })) {
         chunks.push(chunk);
@@ -148,10 +173,16 @@ export default {
         headers: responseHeaders,
       });
     } catch (err) {
-      return new Response(`Stream Error: ${err.message}`, {
-        status: 500,
-        headers: corsHeaders,
-      });
+      return new Response(
+        JSON.stringify({
+          error: err.message,
+          stack: err.stack,
+        }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
     }
   },
 };
