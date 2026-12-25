@@ -11,23 +11,6 @@ if (typeof globalThis.window === "undefined") {
   globalThis.window = globalThis;
 }
 
-let client = null;
-
-async function getTelegramClient(env) {
-  if (!client) {
-    const sessionStr = env.STRING_SESSION || "";
-    const stringSession = new StringSession(sessionStr);
-    client = new TelegramClient(stringSession, Number(env.API_ID), env.API_HASH, {
-      connectionRetries: 3,
-      useWSS: true,
-    });
-    await client.start({
-      botAuthToken: env.BOT_TOKEN,
-    });
-  }
-  return client;
-}
-
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -88,8 +71,18 @@ export default {
       });
     }
 
+    // हर रिक्वेस्ट के लिए नया क्लाइंट बनाएं ताकि Cross-Request I/O हैंग न हो
+    const stringSession = new StringSession(env.STRING_SESSION || "");
+    const tg = new TelegramClient(stringSession, Number(env.API_ID), env.API_HASH, {
+      connectionRetries: 2,
+      useWSS: true,
+    });
+
     try {
-      const tg = await getTelegramClient(env);
+      await tg.start({
+        botAuthToken: env.BOT_TOKEN,
+      });
+
       const messages = await tg.getMessages(chat, { ids: [messageId] });
       const message = messages && messages[0];
 
@@ -110,6 +103,20 @@ export default {
 
       const fileSize = Number(doc.size);
       const mimeType = doc.mimeType || "video/mp4";
+
+      // यदि प्लेयर सिर्फ़ फ़ाइल की जानकारी (HEAD request) मांग रहा है
+      if (request.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": mimeType,
+            "Accept-Ranges": "bytes",
+            "Content-Length": fileSize.toString(),
+          },
+        });
+      }
+
       const rangeHeader = request.headers.get("Range");
 
       let start = 0;
@@ -119,12 +126,12 @@ export default {
       if (rangeHeader) {
         const parts = rangeHeader.replace(/bytes=/, "").split("-");
         start = parseInt(parts[0], 10);
-        const maxChunk = 3 * 1024 * 1024; // 3MB chunk to stay safely under Worker CPU limit
+        const maxChunk = 2 * 1024 * 1024; // 2MB चंक ताकि Cloudflare CPU लिमिट से बचा जा सके
         end = parts[1]
           ? Math.min(parseInt(parts[1], 10), start + maxChunk - 1)
           : Math.min(start + maxChunk - 1, fileSize - 1);
       } else {
-        const maxInitialChunk = 1 * 1024 * 1024; // 1MB initial chunk
+        const maxInitialChunk = 1 * 1024 * 1024; // 1MB शुरुआती चंक
         end = Math.min(maxInitialChunk - 1, fileSize - 1);
       }
 
@@ -183,6 +190,9 @@ export default {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         }
       );
+    } finally {
+      // रिक्वेस्ट पूरी होते ही कनेक्शन साफ़-सुथरा बंद करें ताकि Worker हैंग न हो
+      ctx.waitUntil(tg.disconnect().catch(() => {}));
     }
   },
 };
