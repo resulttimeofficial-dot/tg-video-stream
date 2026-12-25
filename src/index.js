@@ -1,4 +1,4 @@
-import { Client, StorageMemory } from "@mtkruto/mtkruto";
+import { Client, StorageMemory } from "@mtkruto/node";
 
 let client = null;
 
@@ -18,7 +18,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // CORS headers for GitHub Pages player
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
@@ -30,7 +29,6 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    // Match route: /video/<message_id>?chat=@channel&key=secret
     const match = url.pathname.match(/^\/video\/(\d+)$/);
     if (!match) {
       return new Response("Invalid Route. Use /video/<id>?chat=@channel&key=your_key", {
@@ -43,7 +41,6 @@ export default {
     const chat = url.searchParams.get("chat");
     const key = url.searchParams.get("key");
 
-    // Verify access key
     if (!env.SECRET_KEY || key !== env.SECRET_KEY) {
       return new Response("Unauthorized: Invalid Key", {
         status: 403,
@@ -84,7 +81,6 @@ export default {
       if (rangeHeader) {
         const parts = rangeHeader.replace(/bytes=/, "").split("-");
         start = parseInt(parts[0], 10);
-        // Limit each chunk to 5MB to stay well within Cloudflare Worker memory limits
         const maxChunk = 5 * 1024 * 1024;
         end = parts[1] ? Math.min(parseInt(parts[1], 10), start + maxChunk - 1) : Math.min(start + maxChunk - 1, fileSize - 1);
       } else {
@@ -94,7 +90,6 @@ export default {
 
       const contentLength = end - start + 1;
 
-      // Download only the requested byte range via MTProto
       const chunks = [];
       let currentOffset = 0;
 
