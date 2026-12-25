@@ -85,7 +85,6 @@
   </div>
 
   <script>
-    // Auto-fill from URL parameters if opened directly with query params
     window.addEventListener("DOMContentLoaded", () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get("worker")) document.getElementById("workerUrl").value = params.get("worker");
