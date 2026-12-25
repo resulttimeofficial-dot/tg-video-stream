@@ -1,7 +1,7 @@
 {
   "name": "tg-cf-video-streamer",
-  "version": "1.0.2",
-  "description": "Stream large Telegram videos (10MB-800MB+) via Cloudflare Workers using GramJS (Pure JS, no Wasm)",
+  "version": "1.0.3",
+  "description": "Stream large Telegram videos (10MB-800MB+) via Cloudflare Workers using GramJS (Browser-safe bundle)",
   "main": "src/index.js",
   "scripts": {
     "dev": "wrangler dev",
@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "telegram": "^2.26.22",
-    "buffer": "^6.0.3"
+    "buffer": "^6.0.3",
+    "process": "^0.11.1"
   },
   "devDependencies": {
     "wrangler": "^4.14.0"
