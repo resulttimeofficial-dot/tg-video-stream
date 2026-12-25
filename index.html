@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram Video Streamer</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      margin: 0;
+    }
+    .container {
+      width: 100%;
+      max-width: 850px;
+      background: #1e293b;
+      padding: 1.5rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.4rem;
+      color: #38bdf8;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    input {
+      padding: 0.65rem;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 0.75rem;
+      border: none;
+      border-radius: 6px;
+      background: #0284c7;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    button:hover {
+      background: #0369a1;
+    }
+    video {
+      width: 100%;
+      border-radius: 8px;
+      background: #000;
+      max-height: 500px;
+    }
+    .info {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Telegram Big-File Video Player</h1>
+    <div class="controls">
+      <input type="text" id="workerUrl" placeholder="Cloudflare Worker URL (e.g., https://tg-video-stream.yourname.workers.dev)" />
+      <input type="text" id="chatId" placeholder="Channel Username or ID (e.g., @yrjfvhjdjd)" value="@yrjfvhjdjd" />
+      <input type="number" id="msgId" placeholder="Video Message ID (e.g., 2)" value="2" />
+      <input type="password" id="secretKey" placeholder="Your Secret Key (e.g., @navinkumarraja)" value="@navinkumarraja" />
+      <button onclick="loadVideo()">Play Video</button>
+    </div>
+
+    <video id="player" controls playsinline preload="metadata"></video>
+    <div class="info" id="streamLink">Stream URL will appear here...</div>
+  </div>
+
+  <script>
+    // Auto-fill from URL parameters if opened directly with query params
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("worker")) document.getElementById("workerUrl").value = params.get("worker");
+      if (params.get("chat")) document.getElementById("chatId").value = params.get("chat");
+      if (params.get("id")) document.getElementById("msgId").value = params.get("id");
+      if (params.get("key")) document.getElementById("secretKey").value = params.get("key");
+
+      if (params.get("worker") && params.get("chat") && params.get("id") && params.get("key")) {
+        loadVideo();
+      }
+    });
+
+    function loadVideo() {
+      const worker = document.getElementById("workerUrl").value.replace(/\/$/, "");
+      const chat = encodeURIComponent(document.getElementById("chatId").value.trim());
+      const id = document.getElementById("msgId").value.trim();
+      const key = encodeURIComponent(document.getElementById("secretKey").value.trim());
+
+      if (!worker || !chat || !id || !key) {
+        alert("Please fill all fields!");
+        return;
+      }
+
+      const fullUrl = `${worker}/video/${id}?chat=${chat}&key=${key}`;
+      document.getElementById("streamLink").textContent = "Streaming: " + fullUrl;
+
+      const player = document.getElementById("player");
+      player.src = fullUrl;
+      player.load();
+      player.play().catch(e => console.log("Autoplay prevented:", e));
+    }
+  </script>
+</body>
+</html>
